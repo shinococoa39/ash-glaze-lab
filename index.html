@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASH → GLAZE | Circular Ceramic Materials Lab</title>
+  <meta name="description" content="From food waste ash to ceramic glaze — research workspace for circular ceramic materials.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <!--
+    Load order (do not change)
+    ────────────────────────────────────────
+    1. data.js    ← EDIT THIS: materials, experiments, glazes, raw materials
+    2. config.js  ← Fixed: oxide roles, mol. weights, COE, target ranges, Stull zones
+    3. engine.js  ← Calculation: UMF (mol. weight based), COE, Seger, predictions
+    4. ui.js      ← Templates: all page HTML rendering
+    5. app.js     ← Wiring: routing, CRUD, photo upload, boot
+  -->
+  <script src="data.js"></script>
+  <script src="config.js"></script>
+  <script src="engine.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
