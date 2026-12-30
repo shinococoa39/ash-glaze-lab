@@ -5,7 +5,14 @@
 
 // ── Storage ───────────────────────────────
 function storageLoad(key,fb){ try{return JSON.parse(localStorage.getItem(key))??fb}catch{return fb} }
-function storageSave(key,v){ localStorage.setItem(key,JSON.stringify(v)) }
+function storageSave(key,v){
+  try{ localStorage.setItem(key,JSON.stringify(v)); return true; }
+  catch(e){
+    // Quota exceeded (usually photos) — tell the user instead of failing silently.
+    if(typeof toast==='function') toast('⚠ Storage full — export a backup, then remove some photos');
+    console.error('storageSave failed',key,e); return false;
+  }
+}
 
 // ── App data ──────────────────────────────
 let materials   = storageLoad('ashglaze_materials',   defaultMaterials);
@@ -20,7 +27,7 @@ function buildRawMaterials(){
 }
 
 // ── State ─────────────────────────────────
-let state = storageLoad('ashglaze_state',{
+const defaultState = {
   page:'home', material:'banana',
   materialTab:'All', experimentFilter:'All', experimentStatus:'All',
   search:'', cone:'6', atmosphere:'Oxidation',
@@ -32,7 +39,10 @@ let state = storageLoad('ashglaze_state',{
   showCrazed:true, showHighestGloss:true, showRatioGuides:false,
   stullSelectedRegion:null, batchSize:100,
   color:{Cu:0.5,Fe:1,Mn:0,Co:0,Ti:0}
-});
+};
+let state = {...defaultState, ...storageLoad('ashglaze_state',{})};
+if(!Array.isArray(state.recipe)||!state.recipe.length) state.recipe=[...defaultState.recipe];
+if(!state.color) state.color={...defaultState.color};
 
 function saveAll(){
   storageSave('ashglaze_materials',materials);
@@ -45,7 +55,7 @@ function saveAll(){
 // ── Lookups ───────────────────────────────
 function newId(p){return p+Date.now().toString(36)}
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||newId('id')}
-function materialById(id){return materials.find(m=>m.id===id)||materials[0]}
+function materialById(id){return materials.find(m=>m.id===id)||materials[0]||{id:'',name:'(no materials)',cat:'',note:'',thumb:'thumb-banana',ox:{}}}
 function glazeById(id){return glazes.find(g=>g.id===id)}
 function expById(id){return experiments.find(e=>e.id===id)}
 
@@ -53,28 +63,41 @@ function expById(id){return experiments.find(e=>e.id===id)}
 function calcRecipe(recipe=state.recipe){
   const raw=buildRawMaterials();
   const moles=Object.fromEntries(oxideKeys.map(k=>[k,0]));
+  const unknown=[];
   recipe.forEach(([name,pct])=>{
+    if(!(name in raw)) unknown.push(name);
     const ox=raw[name]||{};
-    const f=pct/100;
+    const f=Math.max(0,parseFloat(pct)||0)/100;
     oxideKeys.forEach(k=>{moles[k]+=(ox[k]||0)/100*f/molecularWeights[k]});
   });
   const fluxMoles=moles.CaO+moles.MgO+moles.K2O+moles.Na2O;
   const umf={};
   oxideKeys.forEach(k=>{umf[k]=fluxMoles?moles[k]/fluxMoles:0});
   const ratio=umf.Al2O3?umf.SiO2/umf.Al2O3:0;
-  const total=recipe.reduce((s,[,p])=>s+p,0);
+  const total=recipe.reduce((s,[,p])=>s+(parseFloat(p)||0),0);
   const seger={
     R2O:  umf.K2O+umf.Na2O,
     RO:   umf.CaO+umf.MgO,
     R2O3: umf.Al2O3+umf.Fe2O3,
-    RO2:  umf.SiO2+umf.P2O5
+    RO2:  umf.SiO2,
+    R2O5: umf.P2O5
   };
-  return {moles,umf,fluxMoles,ratio,seger,total};
+  return {moles,umf,fluxMoles,ratio,seger,total,unknown};
 }
 
 // ── COE ───────────────────────────────────
 function calcCOE(umf){
-  return oxideKeys.reduce((s,k)=>s+(umf[k]||0)*(coeCoefficients[k]||0),0);
+  // Eppler additive factors apply per mole percent, not per UMF unit.
+  // coeCoefficients are stored ×10, so: COE = Σ mol% × (factor/10).
+  const totalMoles=oxideKeys.reduce((s,k)=>s+(umf[k]||0),0);
+  if(!totalMoles) return 0;
+  return oxideKeys.reduce((s,k)=>s+((umf[k]||0)/totalMoles*100)*((coeCoefficients[k]||0)/10),0);
+}
+// Per-oxide COE contribution (same basis as calcCOE), for breakdowns.
+function coeContribution(umf,k){
+  const totalMoles=oxideKeys.reduce((s,x)=>s+(umf[x]||0),0);
+  if(!totalMoles) return 0;
+  return ((umf[k]||0)/totalMoles*100)*((coeCoefficients[k]||0)/10);
 }
 
 // ── Target range check ────────────────────
@@ -95,7 +118,7 @@ function predictGlaze(cr){
   return {
     zone,
     surfaceLabel:zone.label,
-    flowLabel:ratio>8?'Medium–High':'Low–Medium',
+    flowLabel:(umf.Al2O3<0.25||ratio>10)?'Medium–High':'Low–Medium',
     crystallizeLabel:umf.P2O5>0.04?'Possible':'Needs testing',
     colorLabel:umf.Fe2O3>0.015?'Iron tones':'Light / neutral',
     coe:calcCOE(umf)
@@ -131,8 +154,8 @@ function findNearestBenchmark(umf, coneFilter='All'){
 // ── Sensitivity analysis ──────────────────
 function sensitivityAnalysis(recipe=state.recipe){
   const base=calcRecipe(recipe);
-  return recipe.map(([name])=>{
-    const modified=recipe.map(([n,p])=>[n, n===name?p+5:p]);
+  return recipe.map(([name],i)=>{
+    const modified=recipe.map(([n,p],j)=>[n, j===i?(parseFloat(p)||0)+5:p]);
     const mod=calcRecipe(modified);
     const deltaUMF={};
     oxideKeys.forEach(k=>{deltaUMF[k]=mod.umf[k]-base.umf[k]});

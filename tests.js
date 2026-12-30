@@ -1,0 +1,60 @@
+/**
+ * tests.js — headless checks for the chemistry engine.
+ * Run: node tests.js   (not loaded by index.html)
+ */
+global.localStorage = { _:{}, getItem(k){return this._[k]??null},
+  setItem(k,v){this._[k]=v}, clear(){this._={}} };
+const fs = require('fs'), path = require('path');
+let code = ['data.js','config.js','engine.js']
+  .map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+code += `
+let failures = 0;
+function check(name, cond, detail=''){
+  console.log((cond?'PASS':'FAIL')+'  '+name+(detail?'  '+detail:''));
+  if(!cond) failures++;
+}
+const near=(a,b,t=0.02)=>Math.abs(a-b)<=t;
+
+// 1. Flux normalisation: R2O+RO must equal 1.000 for any real recipe
+for(const [n,r] of [['banana base',state.recipe],
+                    ['feldspar 100%',[['Feldspar',100]]],
+                    ['whiting/kaolin/silica',[['Whiting',20],['Kaolin',20],['Silica',60]]]]){
+  const c=calcRecipe(r);
+  check(n+': flux sums to 1', near(c.seger.R2O+c.seger.RO,1,1e-9),
+        'R2O+RO='+(c.seger.R2O+c.seger.RO).toFixed(3)+' SiO2='+c.umf.SiO2.toFixed(2)+
+        ' Al2O3='+c.umf.Al2O3.toFixed(3)+' COE='+calcCOE(c.umf).toFixed(1));
+}
+// 2. Known values: pure feldspar UMF approx SiO2 6.0, Al2O3 0.96, K2O 0.63
+const f=calcRecipe([['Feldspar',100]]);
+check('feldspar UMF', near(f.umf.SiO2,6.04,0.05)&&near(f.umf.Al2O3,0.96,0.03)&&near(f.umf.K2O,0.63,0.03));
+// 3. COE in a sane range for benchmark glazes (roughly 45-75 x10^-7)
+for(const b of benchmarkGlazes){
+  const coe=calcCOE(b.umf);
+  check('COE '+b.name, coe>40&&coe<80, coe.toFixed(1));
+}
+// 4. Edge cases do not crash / NaN
+for(const [n,r] of [['empty',[]],['zero',[['Silica',0]]],['unknown',[['Nope',50]]],
+                    ['negative',[['Silica',-10],['Whiting',20]]]]){
+  const c=calcRecipe(r);
+  check('edge '+n, Object.values(c.umf).every(v=>isFinite(v))&&isFinite(calcCOE(c.umf)),
+        'unknown='+JSON.stringify(c.unknown));
+}
+// 5. Stull classification covers the whole chart (no gaps)
+let gaps=0,total=0;
+for(let si=0;si<=7.2;si+=0.2) for(let al=0;al<=1.0;al+=0.05){
+  total++; if(classifyStull(si,al).surface.id==='unknown') gaps++;
+}
+check('Stull chart fully tiled', gaps===0, gaps+'/'+total+' unclassified');
+// 6. Benchmark zones are sensible
+const zoneOf=n=>getStullZone(benchmarkGlazes.find(b=>b.name===n).umf.SiO2,
+                             benchmarkGlazes.find(b=>b.name===n).umf.Al2O3).label;
+check('Shino is Matte', zoneOf('Shino')==='Matte', zoneOf('Shino'));
+check('Classic Ash not Underfired', zoneOf('Classic Ash')!=='Underfired', zoneOf('Classic Ash'));
+// 7. Seger: P2O5 is R2O5, not RO2
+const banana=calcRecipe(state.recipe);
+check('P2O5 grouped as R2O5', near(banana.seger.RO2,banana.umf.SiO2,1e-9)&&banana.seger.R2O5>0);
+
+console.log(failures? failures+' FAILURES' : 'ALL TESTS PASSED');
+process.exit(failures?1:0);
+`;
+eval(code);

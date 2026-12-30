@@ -12,7 +12,7 @@ const oxideRoles = {
   MgO:   ['Modifier',            'RO'],
   K2O:   ['Flux',                'R₂O'],
   Na2O:  ['Flux',                'R₂O'],
-  P2O5:  ['Flux / crystallizer', 'RO₂']
+  P2O5:  ['Glass former / crystallizer', 'R₂O₅']
 };
 const oxideKeys = Object.keys(oxideRoles);
 
@@ -23,7 +23,8 @@ const molecularWeights = {
   Na2O:61.98, P2O5:141.94
 };
 
-// ── COE coefficients (×10⁻⁷/°C, Eppler) ─
+// ── COE additive factors (Eppler) ─
+// Stored ×10: COE(×10⁻⁷/°C) = Σ (mol% × factor/10). See calcCOE in engine.js.
 const coeCoefficients = {
   SiO2:3.8, Al2O3:-0.5, Fe2O3:1.3,
   CaO:13.0, MgO:0.6,   K2O:28.0,
@@ -32,9 +33,9 @@ const coeCoefficients = {
 
 // ── UMF target ranges by cone (Digitalfire/Currie) ─
 const oxideTargetRanges = {
-  '06':{ SiO2:[1.5,2.5],Al2O3:[0.15,0.25],CaO:[0.0,0.7],MgO:[0.0,0.35],K2O:[0.0,0.6],Na2O:[0.0,0.6],Fe2O3:[0.0,0.15],P2O5:[0.0,0.5] },
-  '6': { SiO2:[2.5,4.5],Al2O3:[0.25,0.50],CaO:[0.0,0.8],MgO:[0.0,0.35],K2O:[0.0,0.5],Na2O:[0.0,0.5],Fe2O3:[0.0,0.15],P2O5:[0.0,0.5] },
-  '10':{ SiO2:[3.5,6.0],Al2O3:[0.30,0.60],CaO:[0.0,0.9],MgO:[0.0,0.40],K2O:[0.0,0.5],Na2O:[0.0,0.5],Fe2O3:[0.0,0.20],P2O5:[0.0,0.5] }
+  '06':{ SiO2:[1.5,2.5],Al2O3:[0.15,0.25],CaO:[0.0,0.7],MgO:[0.0,0.35],K2O:[0.0,0.6],Na2O:[0.0,0.6],Fe2O3:[0.0,0.15],P2O5:[0.0,0.15] },
+  '6': { SiO2:[2.5,4.5],Al2O3:[0.25,0.50],CaO:[0.0,0.8],MgO:[0.0,0.35],K2O:[0.0,0.5],Na2O:[0.0,0.5],Fe2O3:[0.0,0.15],P2O5:[0.0,0.15] },
+  '10':{ SiO2:[3.5,6.0],Al2O3:[0.30,0.60],CaO:[0.0,0.9],MgO:[0.0,0.40],K2O:[0.0,0.5],Na2O:[0.0,0.5],Fe2O3:[0.0,0.20],P2O5:[0.0,0.15] }
 };
 
 // ── Navigation ────────────────────────────
@@ -142,7 +143,7 @@ const stullChartConfig = {
       appearance:'Rough, dry, powdery surface. Glaze has not fully melted.',
       meaning:'May not have matured at this firing temperature. Distinct from intentional matte.',
       riskLevel:'warning',
-      points:[[0.0,0.50],[0.0,1.0],[2.2,1.0],[3.0,0.70],[2.8,0.50],[1.8,0.44]]
+      points:[[0.0,0.52],[0.0,1.0],[3.4,1.0],[3.2,0.62],[2.6,0.52],[1.6,0.46]]
     },
     // MATTE — diagonal band left-center (approx. digitized)
     matte: {
@@ -151,7 +152,7 @@ const stullChartConfig = {
       appearance:'Low sheen, calm surface. Fully mature matte.',
       meaning:'Surface has matured with low gloss. Different from underfired dry surface.',
       riskLevel:'information',
-      points:[[0.0,0.28],[0.0,0.50],[1.8,0.44],[2.8,0.50],[3.6,0.46],[3.2,0.28],[2.0,0.24],[1.0,0.26]]
+      points:[[0.0,0.30],[0.0,0.52],[1.6,0.46],[2.6,0.52],[3.2,0.62],[3.4,1.0],[7.2,1.0],[7.2,0.55],[5.0,0.48],[3.8,0.42],[3.0,0.28],[1.8,0.25],[0.9,0.27]]
     },
     // SEMI-MATTE — narrow band right of Matte (approx. digitized)
     semiMatte: {
@@ -160,7 +161,7 @@ const stullChartConfig = {
       appearance:'Soft satin sheen. Between matte and gloss.',
       meaning:'Mature surface with gentle reflectivity.',
       riskLevel:'information',
-      points:[[1.0,0.18],[1.0,0.26],[2.0,0.24],[3.2,0.28],[3.6,0.46],[4.2,0.42],[4.8,0.24],[3.8,0.18]]
+      points:[[0.0,0.20],[0.0,0.30],[0.9,0.27],[1.8,0.25],[3.0,0.28],[3.8,0.42],[5.0,0.48],[7.2,0.55],[7.2,0.38],[5.4,0.30],[4.2,0.22],[3.2,0.17],[1.8,0.16],[0.9,0.19]]
     },
     // BRIGHT — central mature gloss area (approx. digitized)
     bright: {
@@ -169,7 +170,7 @@ const stullChartConfig = {
       appearance:'Smooth, glassy, glossy surface.',
       meaning:'Well-melted gloss glaze candidate.',
       riskLevel:'information',
-      points:[[1.0,0.0],[2.8,0.0],[2.8,0.20],[3.2,0.30],[3.6,0.46],[4.2,0.42],[4.8,0.24],[3.8,0.18],[1.0,0.18]]
+      points:[[0.0,0.0],[2.4,0.0],[3.4,0.04],[4.6,0.08],[5.8,0.14],[7.2,0.22],[7.2,0.38],[5.4,0.30],[4.2,0.22],[3.2,0.17],[1.8,0.16],[0.9,0.19],[0.0,0.20]]
     },
     // UNDERFIRED — lower-right area (approx. digitized)
     underfired: {
@@ -178,7 +179,7 @@ const stullChartConfig = {
       appearance:'Dry, cloudy, rough surface. Insufficient gloss.',
       meaning:'May not have reached maturity. Matte here is NOT mature matte.',
       riskLevel:'warning',
-      points:[[2.8,0.0],[2.0,0.0],[7.2,0.0],[7.2,0.42],[6.0,0.46],[4.6,0.52],[3.6,0.46],[3.2,0.30],[2.8,0.20]]
+      points:[[2.4,0.0],[7.2,0.0],[7.2,0.22],[5.8,0.14],[4.6,0.08],[3.4,0.04]]
     }
   },
   // Risk overlays — layered on top, do not replace surface fill

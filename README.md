@@ -12,7 +12,14 @@ A browser-based lab notebook for ceramic glaze research using food, plant and wo
 3. No server, no installation, no account required
 
 All data is stored in browser `localStorage` automatically.  
+Use **⬇** in the header to export a JSON backup and **⬆** to import one —
+do this regularly, because clearing browser data erases everything.
 Use the **↺** button in the header to reset to default data at any time.
+Photos are downscaled to max 1200px JPEG before storage.
+
+Chemistry notes: UMF normalises flux (CaO+MgO+K₂O+Na₂O) to 1.000.
+COE uses Eppler additive factors per oxide **mole %** (result ×10⁻⁷/°C).
+P₂O₅ is grouped as R₂O₅, not RO₂. Run `node tests.js` to verify the engine.
 
 ---
 

@@ -16,6 +16,8 @@ function Header(){
           aria-current="${state.page===id?'page':'false'}">${l}</button>`).join('')}
     </nav>
     <div class="topbar-actions">
+      <button class="icon-btn" onclick="exportData()" title="Export backup (JSON)">⬇</button>
+      <label class="icon-btn" title="Import backup (JSON)" style="cursor:pointer">⬆<input type="file" accept="application/json,.json" style="display:none" onchange="importData(this)"></label>
       <button class="icon-btn" onclick="toast('Data auto-saved in this browser')" title="Save status">◌</button>
       <button class="icon-btn danger-btn" onclick="confirmReset()" title="Reset all data">↺</button>
     </div>
@@ -157,11 +159,11 @@ function Materials(){
     <div class="toolbar">
       <div class="tabs">
         <button class="tab ${state.materialTab==='All'?'active':''}" onclick="state.materialTab='All';render()">All <span>${materials.length}</span></button>
-        ${categories.map(c=>`<button class="tab ${state.materialTab===c?'active':''}" onclick="state.materialTab='${esc(c)}';render()">${esc(c)} <span>${materials.filter(m=>m.cat===c).length}</span></button>`).join('')}
+        ${categories.map((c,i)=>`<button class="tab ${state.materialTab===c?'active':''}" onclick="state.materialTab=categories[${i}];render()">${esc(c)} <span>${materials.filter(m=>m.cat===c).length}</span></button>`).join('')}
       </div>
       <div class="toolbar-right">
         <button class="secondary" onclick="manageTabs()">Edit tab</button>
-        <input class="search" value="${esc(state.search)}" oninput="state.search=this.value;saveAll();render()" placeholder="Search…">
+        <input class="search" value="${esc(state.search)}" onchange="state.search=this.value;saveAll();render()" placeholder="Search… (Enter)">
       </div>
     </div>
     ${state.showMaterialForm?MaterialForm(editing):''}
@@ -189,7 +191,7 @@ function MaterialForm(m){
         <div class="oxide-edit-grid">
           ${oxideKeys.map(k=>`<div class="field"><label>${k} <small class="muted">${oxideRoles[k][0]}</small></label><input id="mf-${k}" type="number" step="0.01" value="${m?.ox?.[k]??0}"></div>`).join('')}
         </div>
-        <div class="notice">Values are wt% of the ash.</div>
+        <div class="notice">Values are wt% of the ash (as analysed). Sum: <b>${m?Object.values(m.ox||{}).reduce((a,b)=>a+(+b||0),0).toFixed(1):'0'}%</b> — under 100% is normal (LOI / unlisted oxides); over 100% means a typo.</div>
       </div>
     </div>
     <div class="editor-actions">
@@ -215,7 +217,7 @@ function Detail(){
       <div class="panel">
         <div class="material-thumb ${esc(m.thumb)}" style="height:200px;border-radius:10px"></div>
         <p style="margin-top:12px;font-size:13px">${esc(m.note)}</p>
-        <div class="notice">Composition varies with origin, ashing temperature and wash conditions.</div>
+        <div class="notice">Composition varies with origin, ashing temperature and wash conditions. Listed oxides sum to ${Object.values(m.ox||{}).reduce((a,b)=>a+(+b||0),0).toFixed(1)} wt% (rest = LOI / unlisted).</div>
       </div>
       <div class="panel">
         <h3>Oxide composition (wt%)</h3>
@@ -228,12 +230,7 @@ function Detail(){
     </div>
   </main>`;
 }
-function Ash(){
-  // Ash analysis is now part of Chemistry page.
-  // This function just redirects there with the material pre-selected.
-  go('chemistry');
-  return '';
-}
+function Ash(){ return Chemistry(); }
 function Chemistry(){
   // Chemistry = "understand and edit your RAW MATERIAL compositions"
   // Glaze Lab  = "design a recipe and see its UMF / Stull position"
@@ -350,7 +347,7 @@ function Chemistry(){
     <div class="grid-2" style="margin-top:16px">
       <div class="panel">
         <h3>COE (Thermal expansion) reference</h3>
-        <p style="font-size:13px">COE is calculated in <strong>Glaze Lab</strong> from UMF values × Eppler coefficients (×10⁻⁷/°C). Use it to match glaze to clay body and avoid crazing or shivering.</p>
+        <p style="font-size:13px">COE is calculated in <strong>Glaze Lab</strong> from oxide mole % × Eppler additive factors (result in ×10⁻⁷/°C). Use it to match glaze to clay body and avoid crazing or shivering.</p>
         <table class="table" style="margin-top:10px;font-size:12px">
           <thead><tr><th>Oxide</th><th>COE coeff.</th><th>Effect</th></tr></thead>
           <tbody>
@@ -739,8 +736,8 @@ function GlazePopup(){
       <div class="popup-body">
         <p style="font-size:13px;color:var(--muted);margin:0 0 16px">${esc(bm.desc)}</p>
         <div class="seger-formula">
-          ${['R2O','RO','R2O3','RO2'].map((g,i)=>{
-            const groups={R2O:[['K₂O','K2O'],['Na₂O','Na2O']],RO:[['CaO','CaO'],['MgO','MgO']],R2O3:[['Al₂O₃','Al2O3'],['Fe₂O₃','Fe2O3']],RO2:[['SiO₂','SiO2'],['P₂O₅','P2O5']]};
+          ${['R2O','RO','R2O3','RO2','R2O5'].map((g,i)=>{
+            const groups={R2O:[['K₂O','K2O'],['Na₂O','Na2O']],RO:[['CaO','CaO'],['MgO','MgO']],R2O3:[['Al₂O₃','Al2O3'],['Fe₂O₃','Fe2O3']],RO2:[['SiO₂','SiO2']],R2O5:[['P₂O₅','P2O5']]};
             const entries=groups[g];
             return `${i>0?`<div class="seger-arrow">${i===2?': 1 :':':'}</div>`:''}
             <div class="seger-group"><div class="seger-label">${g.replace('2','₂').replace('3','₃')}</div>
@@ -777,7 +774,7 @@ function GlazePopup(){
     </div>
     <div class="popup-body">
       <div class="seger-formula">
-        ${[['R₂O','R2O',[['K₂O','K2O'],['Na₂O','Na2O']]],['RO','RO',[['CaO','CaO'],['MgO','MgO']]],['R₂O₃','R2O3',[['Al₂O₃','Al2O3'],['Fe₂O₃','Fe2O3']]],['RO₂','RO2',[['SiO₂','SiO2'],['P₂O₅','P2O5']]]].map(([label,key,entries],i)=>`
+        ${[['R₂O','R2O',[['K₂O','K2O'],['Na₂O','Na2O']]],['RO','RO',[['CaO','CaO'],['MgO','MgO']]],['R₂O₃','R2O3',[['Al₂O₃','Al2O3'],['Fe₂O₃','Fe2O3']]],['RO₂','RO2',[['SiO₂','SiO2']]],['R₂O₅','R2O5',[['P₂O₅','P2O5']]]].map(([label,key,entries],i)=>`
           ${i===2?'<div class="seger-arrow">: 1 :</div>':i>0?'<div class="seger-plus">+</div>':''}
           <div class="seger-group"><div class="seger-label">${label}</div>
             ${entries.map(([el,k])=>`<div class="seger-val">${el} ${r.umf[k].toFixed(3)}</div>`).join('')}
@@ -848,8 +845,8 @@ function SummaryBar(r, pred, ranges, nearest, cone){
   const coe=pred.coe;
   const coeStatus = coe>=50&&coe<=70?'ok': coe>=40&&coe<=80?'warn':'bad';
 
-  const stullStatus = ['gloss','satin','matte'].includes(pred.zone.id)?'ok':
-                      pred.zone.id==='underfired'?'warn':'bad';
+  const stullStatus = ['bright','semiMatte','matte'].includes(pred.zone.id)?'ok':
+                      ['underfired','unfused'].includes(pred.zone.id)?'warn':'bad';
 
   const bmStatus = !nearest?'warn': nearest.similarity>=70?'ok': nearest.similarity>=40?'warn':'bad';
 
@@ -927,6 +924,8 @@ function Glaze(){
             <div class="total-indicator ${totalOk?'total-ok':'total-warn'}">Total: ${r.total.toFixed(1)}%${!totalOk?' ⚠':'✓'}</div>
           </div>
           <div class="recipe-note">Enter batch weight %. All ingredients should sum to 100%.</div>
+          ${r.unknown?.length?`<div class="notice" style="color:#9b5b52">⚠ Unknown ingredient (ignored in calculation): ${r.unknown.map(esc).join(', ')}</div>`:''}
+          ${!r.fluxMoles?`<div class="notice" style="color:#9b5b52">⚠ No flux oxides (CaO/MgO/K₂O/Na₂O) — UMF cannot be calculated.</div>`:''}
           ${RecipeRows()}
           <button class="secondary" style="margin-top:6px" onclick="state.recipe.push(['Silica',10]);saveAll();render()">＋ Ingredient</button>
 
@@ -935,13 +934,13 @@ function Glaze(){
             <div class="batch-calc-label">Batch calculator</div>
             <div class="batch-calc-row">
               <input id="batch-size" type="number" min="1" value="${state.batchSize||100}"
-                oninput="state.batchSize=parseFloat(this.value)||100;saveAll();render()"
+                onchange="state.batchSize=Math.max(1,parseFloat(this.value)||100);saveAll();render()"
                 class="batch-size-input">
               <span class="batch-calc-unit">g</span>
             </div>
             <div class="batch-calc-results">
               ${state.recipe.map(([name,pct])=>{
-                const g = ((pct/100)*(state.batchSize||100));
+                const g = r.total>0 ? ((parseFloat(pct)||0)/r.total)*(state.batchSize||100) : 0;
                 return `<div class="batch-row">
                   <span class="batch-name">${esc(name)}</span>
                   <span class="batch-g">${g.toFixed(1)} g</span>
@@ -1019,7 +1018,7 @@ function Glaze(){
             ${[['R₂O','R2O',[['K₂O','K2O'],['Na₂O','Na2O']]],
                ['RO', 'RO', [['CaO','CaO'],['MgO','MgO']]],
                ['R₂O₃','R2O3',[['Al₂O₃','Al2O3'],['Fe₂O₃','Fe2O3']]],
-               ['RO₂','RO2',[['SiO₂','SiO2'],['P₂O₅','P2O5']]]
+               ['RO₂','RO2',[['SiO₂','SiO2']]],['R₂O₅','R2O5',[['P₂O₅','P2O5']]]
               ].map(([label,key,entries],i)=>`
               ${i===2?'<div class="seger-arrow">: 1 :</div>':i>0?'<div class="seger-plus">+</div>':''}
               <div class="seger-group">
@@ -1097,8 +1096,8 @@ function Glaze(){
           </div>
           <div class="coe-breakdown">
             ${oxideKeys.filter(k=>coeCoefficients[k]!==0&&r.umf[k]>0.001).map(k=>{
-              const contrib=(r.umf[k]*coeCoefficients[k]);
-              const pct=Math.abs(contrib/coe*100);
+              const contrib=coeContribution(r.umf,k);
+              const pct=coe?Math.abs(contrib/coe*100):0;
               return `<div class="coe-row">
                 <span class="coe-oxide">${k}</span>
                 <span class="coe-contrib" style="color:${contrib>0?'#9b5b52':'#5a9068'}">${contrib>0?'+':''}${contrib.toFixed(2)}</span>
