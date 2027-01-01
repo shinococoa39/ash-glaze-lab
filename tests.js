@@ -54,6 +54,16 @@ check('Classic Ash not Underfired', zoneOf('Classic Ash')!=='Underfired', zoneOf
 const banana=calcRecipe(state.recipe);
 check('P2O5 grouped as R2O5', near(banana.seger.RO2,banana.umf.SiO2,1e-9)&&banana.seger.R2O5>0);
 
+// 8. Wood ash default is CaO-dominant typical unwashed ash (2027-01-01 sources:
+// PMC CaO46.7/SiO2 7.8/K2O9.6; MDPI CaO38.8/K2O11.2/SiO2~4.1; oak CaO38.0/K2O10.6/SiO2 5.5).
+// Oxide sum <100 leaves room for LOI/carbonate in raw ash. Eggshell CaO 91 (calcined) unchanged.
+const wood=defaultMaterials.find(m=>m.id==='wood').ox;
+const woodSum=Object.values(wood).reduce((a,b)=>a+b,0);
+check('wood ash CaO-dominant', wood.CaO>=35&&wood.CaO<=48&&wood.SiO2<10&&wood.K2O>=8&&wood.K2O<=13,
+      'CaO='+wood.CaO+' SiO2='+wood.SiO2+' K2O='+wood.K2O+' sum='+woodSum.toFixed(1));
+check('wood ash sum leaves LOI room', woodSum>55&&woodSum<90, 'sum='+woodSum.toFixed(1));
+check('eggshell CaO 91 kept (calcined basis)', defaultMaterials.find(m=>m.id==='egg').ox.CaO===91);
+
 console.log(failures? failures+' FAILURES' : 'ALL TESTS PASSED');
 process.exit(failures?1:0);
 `;

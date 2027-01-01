@@ -11,7 +11,7 @@ const defaultMaterials = [
   { id:'tea',     name:'Tea leaves',     cat:'Beverage',   thumb:'thumb-coffee', note:'Good source of K, Ca and Mg.',ox:{SiO2:11.4,Al2O3:2.4,Fe2O3:1.1,CaO:9.8,MgO:5.7,K2O:39.4,Na2O:1.2,P2O5:14.6} },
   { id:'rice',    name:'Rice bran',      cat:'Grain',      thumb:'thumb-rice',   note:'Notable SiO2 content.',ox:{SiO2:28,Al2O3:1.2,Fe2O3:0.7,CaO:5.2,MgO:3.2,K2O:18,Na2O:1,P2O5:13} },
   { id:'egg',     name:'Eggshell',       cat:'By-product', thumb:'thumb-egg',    note:'CaCO₃ origin. Primary CaO source.',ox:{SiO2:0.4,Al2O3:0.2,Fe2O3:0.1,CaO:91,MgO:0.7,K2O:0.1,Na2O:0.2,P2O5:0.4} },
-  { id:'wood',    name:'Wood ash',       cat:'Wood',       thumb:'thumb-wood',   note:'Traditional ash glaze. Well-studied reference.',ox:{SiO2:12,Al2O3:3,Fe2O3:2,CaO:22,MgO:3,K2O:12,Na2O:2,P2O5:1.5} },
+  { id:'wood',    name:'Wood ash',       cat:'Wood',       thumb:'thumb-wood',   note:'Traditional ash glaze. Typical unwashed mixed-wood ash (CaO-dominant); varies greatly by species, washing and LOI — do not rely on this single default for a final firing; replace with your own analysis when known.',ox:{SiO2:6,Al2O3:2.5,Fe2O3:1.2,CaO:40,MgO:4,K2O:10.5,Na2O:0.7,P2O5:3} },
   { id:'corn',    name:'Corn cob',       cat:'Grain',      thumb:'thumb-rice',   note:'High K content.',ox:{SiO2:7,Al2O3:1,Fe2O3:0.6,CaO:10,MgO:4,K2O:31,Na2O:0.8,P2O5:16} },
   { id:'apple',   name:'Apple peel',     cat:'Fruit',      thumb:'thumb-banana', note:'Food by-product upcycling candidate.',ox:{SiO2:9,Al2O3:1.5,Fe2O3:0.8,CaO:13,MgO:4,K2O:34,Na2O:1,P2O5:15} },
   { id:'cacao',   name:'Cacao shell',    cat:'By-product', thumb:'thumb-coffee', note:'Organic by-product ashing candidate.',ox:{SiO2:10,Al2O3:2,Fe2O3:1.2,CaO:11,MgO:5,K2O:36,Na2O:1,P2O5:13} }
