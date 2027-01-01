@@ -64,6 +64,18 @@ check('wood ash CaO-dominant', wood.CaO>=35&&wood.CaO<=48&&wood.SiO2<10&&wood.K2
 check('wood ash sum leaves LOI room', woodSum>55&&woodSum<90, 'sum='+woodSum.toFixed(1));
 check('eggshell CaO 91 kept (calcined basis)', defaultMaterials.find(m=>m.id==='egg').ox.CaO===91);
 
+// 9. Rice straw/husk ash are silica-dominant and distinct from rice bran
+// (2027-01-02 sources: Guzmán et al. Cerâmica 2015 straw 800C SiO2 79.62/K2O 10.53/CaO 2.80;
+// PMC husk table Japan SiO2 91.6/K2O 2.54/CaO 0.58, typical SiO2 87-97).
+const straw=defaultMaterials.find(m=>m.id==='rice-straw').ox;
+const husk=defaultMaterials.find(m=>m.id==='rice-husk').ox;
+check('rice straw ash silica+K dominant', straw.SiO2>70&&straw.SiO2<90&&straw.K2O>5&&straw.K2O<16&&straw.CaO<6,
+      'SiO2='+straw.SiO2+' K2O='+straw.K2O+' CaO='+straw.CaO);
+check('rice husk ash near-pure silica', husk.SiO2>=87&&husk.SiO2<=97&&husk.K2O<6&&husk.CaO<3,
+      'SiO2='+husk.SiO2+' K2O='+husk.K2O+' CaO='+husk.CaO);
+check('rice bran kept distinct from straw/husk',
+      defaultMaterials.find(m=>m.id==='rice').ox.SiO2<straw.SiO2);
+
 console.log(failures? failures+' FAILURES' : 'ALL TESTS PASSED');
 process.exit(failures?1:0);
 `;
